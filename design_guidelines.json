@@ -1,0 +1,87 @@
+{
+  "theme": "Dark",
+  "archetype": "7 (Electric & Neon / Retro-Futurism)",
+  "emotional_tone": "Nostalgic, high-energy, high-stakes arcade tension",
+  "typography": {
+    "heading_font": "'Press Start 2P', 'VT323', or 'Space Mono'",
+    "body_font": "'Space Mono' or 'Fira Code'",
+    "rules": [
+      "Use 'tracking-widest' for small labels to emulate retro UI.",
+      "Never use default generic sans-serif fonts. Text must feel terminal/pixelated.",
+      "Headings must not exceed 'text-5xl'. Use fluid scaling.",
+      "Use text-shadow to create a CRT glow effect on key text elements like SCORE."
+    ]
+  },
+  "colors": {
+    "background_base": "#05050A",
+    "background_surface": "#0F0F1A",
+    "primary": "#00F3FF",
+    "secondary": "#FF003C",
+    "accent_powerup": "#39FF14",
+    "warning": "#FFEA00",
+    "text_main": "#E2E8F0",
+    "text_muted": "#64748B",
+    "rules": [
+      "No full-screen muddy gradients. Use pure deep darks to make neon pop.",
+      "Contrast ratios must be strictly enforced. Neon colors should only be used on pure dark backgrounds."
+    ]
+  },
+  "surfaces_and_materials": {
+    "game_canvas": "Pitch black void with scrolling pixel art background. Must sit behind a CRT scanline overlay.",
+    "hud_panels": "Transparent backgrounds with 1px solid neon borders (`border-[#00F3FF]/50`). No soft glassmorphism blur; keep it sharp and digital.",
+    "menus_and_modals": "Dark tinted background (`bg-[#05050A]/90`), stark 2px solid primary color border, with a strong outer glow (`drop-shadow-[0_0_15px_rgba(0,243,255,0.4)]`). Sharp corners only (`rounded-none`).",
+    "buttons": "Neo-Brutalist retro. Black background, 2px solid neon border. On hover: invert colors (Neon background, Black text). No transition smoothing; must instantly snap to hover state like an old arcade cabinet."
+  },
+  "layout_and_spacing": {
+    "global": "Generous spacing outside the game canvas to frame it like an arcade cabinet monitor.",
+    "hud": "Absolute positioning inside the game container. Score top left, Health top right, active Power-ups bottom center.",
+    "menus": "Grid-based modular 'bento' layout for main menus, prioritizing asymmetry. Leaderboard takes a narrow tall column, main actions take wide dominant rows."
+  },
+  "components": {
+    "buttons": "Custom HTML/Tailwind. Sharp edges, 0px border radius. Example classes: `border-2 border-[#00F3FF] bg-black text-[#00F3FF] hover:bg-[#00F3FF] hover:text-black uppercase tracking-widest px-6 py-3`.",
+    "dialogs": "Shadcn UI dialogs heavily customized: strip all rounded corners, enforce solid black backgrounds, add neon borders.",
+    "health_bar": "Segmented blocks (pixel pips) instead of a smooth continuous gradient bar. Loss of health flashes red.",
+    "leaderboard": "Monospaced table. Ranks 1-3 highlighted in distinct neon colors (Gold/Cyan/Magenta), rest in muted terminal green or gray."
+  },
+  "visual_enhancers": {
+    "crt_scanlines": "MANDATORY global overlay over the game screen: `<div className=\"pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%),linear-gradient(90deg,rgba(255,0,0,0.06),rgba(0,255,0,0.02),rgba(0,0,255,0.06))] bg-[length:100%_4px,3px_100%] z-50\"></div>`",
+    "screen_flicker": "Subtle CSS animation on menu text to emulate unstable CRT monitor power.",
+    "adaptive_visuals": "As game difficulty increases (based on score/time), subtly tint the background overlay towards `#FF003C` (Red) to induce stress, and increase scroll speed of the space background."
+  },
+  "media": {
+    "image_urls": [
+      {
+        "slug_name": "player_ship",
+        "url": "https://static.prod-images.emergentagent.com/jobs/9df488b7-8900-4e46-9526-b359d371d69a/images/3d365c01255f56f288e93ceb77ef8800baa455c01805a5ddfd924d2927fb0130.png",
+        "category": "sprites",
+        "description": "2D pixel art spaceship sprite for the player, metallic grey with cyan engines. Used for the main player character."
+      },
+      {
+        "slug_name": "enemy_ship",
+        "url": "https://static.prod-images.emergentagent.com/jobs/9df488b7-8900-4e46-9526-b359d371d69a/images/75a6cfd647df64fad06ed24a17ff2e5e7256c20c13babd39b16345e95fb59b64.png",
+        "category": "sprites",
+        "description": "2D pixel art alien enemy spaceship, insectoid with red/magenta details. Used for the standard enemy unit."
+      },
+      {
+        "slug_name": "game_background",
+        "url": "https://static.prod-images.emergentagent.com/jobs/9df488b7-8900-4e46-9526-b359d371d69a/images/ae4a56b4a29a1bec20e4eed230df3f360f6469f70ed682f76e7af0e84a4f822b.png",
+        "category": "background",
+        "description": "Seamless vertical scrolling space background. Dark deep space with purple/cyan nebulas. Rendered behind the game entities."
+      },
+      {
+        "slug_name": "menu_background",
+        "url": "https://static.prod-images.emergentagent.com/jobs/9df488b7-8900-4e46-9526-b359d371d69a/images/8c84ab3440a5227218e6caaa21458fb9d5204610cfd1b1472c6735475483f229.png",
+        "category": "background",
+        "description": "Synthwave neon grid background for the main menu screens."
+      }
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Develop the game in standard `.js` / `.jsx` (NO TypeScript).",
+    "Game loop and rendering should ideally use HTML5 `<canvas>` for optimal 2D sprite performance and collision detection, while UI overlays (HUD, Menus) should be standard React/Tailwind components layered on top via absolute positioning.",
+    "Implement Dual Controls: Listen to both `mousemove`/`click` on the canvas, and `ArrowKeys`/`Spacebar` globally.",
+    "Adaptive Difficulty: Increase spawn rates, enemy speed, and background scroll speed based on a mathematical formula combining `score` and `survivalTime`.",
+    "Ensure ALL interactive UI elements (buttons, inputs) include a `data-testid` attribute (e.g. `data-testid=\"start-game-button\"`).",
+    "Strictly follow the Retro-futurism theme: zero border-radius, heavy use of black and neon colors, monospaced fonts, and overlay the provided CRT scanline effect over the entire application or game viewport."
+  ]
+}
