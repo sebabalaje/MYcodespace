@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -14,21 +14,16 @@ from datetime import datetime, timezone
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
 
-# Define Models
 class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+    model_config = ConfigDict(extra="ignore")
     
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     client_name: str
@@ -37,7 +32,23 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
-# Add your routes to the router instead of directly to app
+class ScoreEntry(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    player_name: str
+    score: int
+    survival_time: float
+    enemies_killed: int
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ScoreCreate(BaseModel):
+    player_name: str
+    score: int
+    survival_time: float
+    enemies_killed: int
+
+
 @api_router.get("/")
 async def root():
     return {"message": "Hello World"}
@@ -47,7 +58,6 @@ async def create_status_check(input: StatusCheckCreate):
     status_dict = input.model_dump()
     status_obj = StatusCheck(**status_dict)
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
     doc = status_obj.model_dump()
     doc['timestamp'] = doc['timestamp'].isoformat()
     
@@ -56,17 +66,38 @@ async def create_status_check(input: StatusCheckCreate):
 
 @api_router.get("/status", response_model=List[StatusCheck])
 async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
     status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
     
-    # Convert ISO string timestamps back to datetime objects
     for check in status_checks:
         if isinstance(check['timestamp'], str):
             check['timestamp'] = datetime.fromisoformat(check['timestamp'])
     
     return status_checks
 
-# Include the router in the main app
+@api_router.post("/scores", response_model=ScoreEntry)
+async def submit_score(score_data: ScoreCreate):
+    score_obj = ScoreEntry(**score_data.model_dump())
+    
+    doc = score_obj.model_dump()
+    doc['timestamp'] = doc['timestamp'].isoformat()
+    
+    await db.leaderboard.insert_one(doc)
+    return score_obj
+
+@api_router.get("/leaderboard", response_model=List[ScoreEntry])
+async def get_leaderboard(limit: int = 10):
+    scores = await db.leaderboard.find(
+        {}, 
+        {"_id": 0}
+    ).sort("score", -1).limit(limit).to_list(limit)
+    
+    for score in scores:
+        if isinstance(score['timestamp'], str):
+            score['timestamp'] = datetime.fromisoformat(score['timestamp'])
+    
+    return scores
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,7 +108,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'

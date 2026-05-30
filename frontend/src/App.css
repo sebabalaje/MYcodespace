@@ -1,34 +1,258 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono:wght@400;700&display=swap');
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+body {
+  margin: 0;
+  font-family: 'Space Mono', monospace;
+  background: #05050A;
+  color: #E2E8F0;
+  overflow: hidden;
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+.App {
+  width: 100vw;
+  height: 100vh;
+  background: #05050A;
 }
 
-.App-link {
-    color: #61dafb;
+.game-container {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  background: #05050A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+.game-canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #000;
+  box-shadow: 0 0 40px rgba(0, 243, 255, 0.3);
+  border: 2px solid #00F3FF;
+}
+
+.crt-overlay {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: 
+    linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%),
+    linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+  background-size: 100% 4px, 3px 100%;
+  z-index: 50;
+  animation: flicker 0.15s infinite;
+}
+
+@keyframes flicker {
+  0% { opacity: 0.97; }
+  50% { opacity: 1; }
+  100% { opacity: 0.97; }
+}
+
+.arcade-button {
+  font-family: 'Press Start 2P', cursive;
+  font-size: 14px;
+  border: 2px solid #00F3FF;
+  background: #000;
+  color: #00F3FF;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  padding: 16px 32px;
+  cursor: pointer;
+  transition: none;
+  border-radius: 0;
+}
+
+.arcade-button:hover {
+  background: #00F3FF;
+  color: #000;
+}
+
+.arcade-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.arcade-button.secondary {
+  border-color: #FF003C;
+  color: #FF003C;
+}
+
+.arcade-button.secondary:hover {
+  background: #FF003C;
+  color: #000;
+}
+
+.arcade-input {
+  font-family: 'Space Mono', monospace;
+  font-size: 16px;
+  border: 2px solid #00F3FF;
+  background: #000;
+  color: #00F3FF;
+  padding: 12px 16px;
+  border-radius: 0;
+  outline: none;
+  letter-spacing: 2px;
+}
+
+.arcade-input::placeholder {
+  color: #64748B;
+}
+
+.arcade-input:focus {
+  box-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+}
+
+.menu-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(5, 5, 10, 0.95);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+.menu-title {
+  font-family: 'Press Start 2P', cursive;
+  font-size: 48px;
+  color: #00F3FF;
+  text-shadow: 0 0 20px rgba(0, 243, 255, 0.8);
+  margin-bottom: 48px;
+  animation: glow 2s ease-in-out infinite alternate;
+}
+
+@keyframes glow {
+  from { text-shadow: 0 0 20px rgba(0, 243, 255, 0.8); }
+  to { text-shadow: 0 0 30px rgba(0, 243, 255, 1); }
+}
+
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding: 20px;
+  z-index: 10;
+  pointer-events: none;
+  font-family: 'Space Mono', monospace;
+}
+
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.hud-score, .hud-health {
+  background: rgba(0, 0, 0, 0.7);
+  border: 1px solid #00F3FF;
+  padding: 10px 20px;
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+
+.hud-label {
+  color: #64748B;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.hud-value {
+  color: #00F3FF;
+  font-weight: bold;
+  font-size: 20px;
+  text-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+}
+
+.health-bars {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.health-bar {
+  width: 30px;
+  height: 8px;
+  background: #FF003C;
+  border: 1px solid #FF003C;
+  box-shadow: 0 0 8px rgba(255, 0, 60, 0.6);
+}
+
+.health-bar.empty {
+  background: #0F0F1A;
+  box-shadow: none;
+}
+
+.hud-bottom {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+}
+
+.powerup-indicator {
+  background: rgba(0, 0, 0, 0.7);
+  border: 1px solid #39FF14;
+  padding: 8px 16px;
+  font-size: 12px;
+  color: #39FF14;
+  letter-spacing: 2px;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.leaderboard-table {
+  width: 100%;
+  margin-top: 32px;
+  border-collapse: collapse;
+}
+
+.leaderboard-table th,
+.leaderboard-table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid #64748B;
+  font-family: 'Space Mono', monospace;
+  letter-spacing: 1px;
+}
+
+.leaderboard-table th {
+  color: #64748B;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.leaderboard-table tr.rank-1 td {
+  color: #FFEA00;
+  font-weight: bold;
+}
+
+.leaderboard-table tr.rank-2 td {
+  color: #00F3FF;
+  font-weight: bold;
+}
+
+.leaderboard-table tr.rank-3 td {
+  color: #FF003C;
+  font-weight: bold;
 }

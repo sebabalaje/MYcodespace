@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from 'react';
+import GameEngine from '@/utils/GameEngine';
+import Menu from '@/components/Menu';
+import HUD from '@/components/HUD';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
+const Game = () => {
+  const canvasRef = useRef(null);
+  const gameEngineRef = useRef(null);
+  const [gameState, setGameState] = useState('menu');
+  const [gameStats, setGameStats] = useState({
+    score: 0,
+    health: 3,
+    survivalTime: 0,
+    enemiesKilled: 0,
+    activePowerups: []
+  });
+  const [leaderboard, setLeaderboard] = useState([]);
+
+  useEffect(() => {
+    if (gameState === 'menu' || gameState === 'gameover') {
+      fetchLeaderboard();
+    }
+  }, [gameState]);
+
+  const fetchLeaderboard = async () => {
+    try {
+      const response = await axios.get(`${API}/leaderboard?limit=10`);
+      setLeaderboard(response.data);
+    } catch (error) {
+      console.error('Failed to fetch leaderboard:', error);
+    }
+  };
+
+  const submitScore = async (playerName) => {
+    try {
+      await axios.post(`${API}/scores`, {
+        player_name: playerName,
+        score: gameStats.score,
+        survival_time: gameStats.survivalTime,
+        enemies_killed: gameStats.enemiesKilled
+      });
+      await fetchLeaderboard();
+    } catch (error) {
+      console.error('Failed to submit score:', error);
+    }
+  };
+
+  const startGame = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    setGameState('playing');
+    
+    const engine = new GameEngine(canvas, (stats) => {
+      setGameStats(stats);
+    });
+
+    engine.onGameOver = (finalStats) => {
+      setGameStats(finalStats);
+      setGameState('gameover');
+    };
+
+    gameEngineRef.current = engine;
+    engine.start();
+  };
+
+  const restartGame = () => {
+    if (gameEngineRef.current) {
+      gameEngineRef.current.cleanup();
+    }
+    setGameStats({
+      score: 0,
+      health: 3,
+      survivalTime: 0,
+      enemiesKilled: 0,
+      activePowerups: []
+    });
+    startGame();
+  };
+
+  const returnToMenu = () => {
+    if (gameEngineRef.current) {
+      gameEngineRef.current.cleanup();
+    }
+    setGameState('menu');
+  };
+
+  useEffect(() => {
+    return () => {
+      if (gameEngineRef.current) {
+        gameEngineRef.current.cleanup();
+      }
+    };
+  }, []);
+
+  return (
+    <div className="game-container" data-testid="game-container">
+      <canvas 
+        ref={canvasRef} 
+        className="game-canvas"
+        width={800}
+        height={600}
+        data-testid="game-canvas"
+      />
+      
+      <div className="crt-overlay"></div>
+
+      {gameState === 'playing' && (
+        <HUD 
+          score={gameStats.score}
+          health={gameStats.health}
+          survivalTime={gameStats.survivalTime}
+          activePowerups={gameStats.activePowerups}
+        />
+      )}
+
+      {gameState === 'menu' && (
+        <Menu 
+          type="start"
+          onStart={startGame}
+          leaderboard={leaderboard}
+        />
+      )}
+
+      {gameState === 'gameover' && (
+        <Menu 
+          type="gameover"
+          stats={gameStats}
+          onRestart={restartGame}
+          onMenu={returnToMenu}
+          onSubmitScore={submitScore}
+          leaderboard={leaderboard}
+        />
+      )}
+    </div>
+  );
+};
+
+export default Game;
