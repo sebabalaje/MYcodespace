@@ -22,6 +22,8 @@ class GameEngine {
     this.survivalTime = 0;
 
     this.activePowerups = [];
+    this.invulnerable = false;
+    this.invulnerableUntil = 0;
 
     this.keys = {};
     this.mouse = { x: this.width / 2, y: this.height - 100, clicking: false };
@@ -308,13 +310,16 @@ class GameEngine {
       });
     });
 
+    const now = Date.now();
     const hasShield = this.activePowerups.some(p => p.type === 'shield');
+    const isInvulnerable = hasShield || now < this.invulnerableUntil;
 
-    if (!hasShield) {
+    if (!isInvulnerable) {
       this.enemies.forEach((enemy, index) => {
         if (this.isColliding(this.player, enemy)) {
           this.enemies.splice(index, 1);
           this.health--;
+          this.invulnerableUntil = now + 1500;
           this.createExplosion(enemy.x, enemy.y, '#FFEA00');
           if (this.health <= 0) {
             this.gameOver();
@@ -326,6 +331,7 @@ class GameEngine {
         if (this.isColliding(this.player, bullet)) {
           this.enemyBullets.splice(index, 1);
           this.health--;
+          this.invulnerableUntil = now + 1500;
           this.createExplosion(this.player.x, this.player.y, '#FFEA00');
           if (this.health <= 0) {
             this.gameOver();
@@ -400,6 +406,8 @@ class GameEngine {
 
   renderPlayer() {
     const hasShield = this.activePowerups.some(p => p.type === 'shield');
+    const now = Date.now();
+    const isInvulnerable = now < this.invulnerableUntil;
     
     if (hasShield) {
       this.ctx.strokeStyle = '#39FF14';
@@ -407,6 +415,10 @@ class GameEngine {
       this.ctx.beginPath();
       this.ctx.arc(this.player.x, this.player.y, this.player.width / 2 + 10, 0, Math.PI * 2);
       this.ctx.stroke();
+    }
+
+    if (isInvulnerable && !hasShield) {
+      this.ctx.globalAlpha = Math.sin(Date.now() / 100) * 0.5 + 0.5;
     }
 
     if (this.playerImage.complete) {
@@ -426,6 +438,8 @@ class GameEngine {
         this.player.height
       );
     }
+
+    this.ctx.globalAlpha = 1;
   }
 
   renderBullets() {
