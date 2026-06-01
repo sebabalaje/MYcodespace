@@ -35,6 +35,12 @@ class GameEngine {
     this.bossLevel = 1;
     this.lastBossShot = 0;
 
+    this.combo = 0;
+    this.comboMultiplier = 1;
+    this.lastKillTime = 0;
+    this.comboWindow = 2000;
+    this.floatingTexts = [];
+
     this.keys = {};
     this.mouse = { x: this.width / 2, y: this.height - 100, clicking: false };
 
@@ -180,6 +186,7 @@ class GameEngine {
   update(now, dt = 1) {
     this.dt = dt;
     this.checkMilestones();
+    this.checkComboExpiry();
     this.updatePlayer(dt);
     this.autoShoot(now);
     this.updateBullets(dt);
@@ -193,6 +200,7 @@ class GameEngine {
     
     this.updatePowerups(now, dt);
     this.updateParticles(dt);
+    this.updateFloatingTexts(dt);
     this.checkCollisions();
     this.updateActivePowerups();
   }
@@ -219,6 +227,64 @@ class GameEngine {
       });
     }
     this.audio.powerup();
+  }
+
+  registerKill(basePoints, x, y) {
+    const now = Date.now();
+    
+    if (now - this.lastKillTime < this.comboWindow) {
+      this.combo++;
+    } else {
+      this.combo = 1;
+    }
+    this.lastKillTime = now;
+    
+    const prevMultiplier = this.comboMultiplier;
+    if (this.combo >= 20) this.comboMultiplier = 5;
+    else if (this.combo >= 10) this.comboMultiplier = 3;
+    else if (this.combo >= 5) this.comboMultiplier = 2;
+    else this.comboMultiplier = 1;
+    
+    const points = basePoints * this.comboMultiplier;
+    this.score += points;
+    this.enemiesKilled++;
+    
+    this.floatingTexts.push({
+      text: this.comboMultiplier > 1 ? `+${points} x${this.comboMultiplier}` : `+${points}`,
+      x: x,
+      y: y,
+      vy: -1.2,
+      life: 60,
+      color: this.comboMultiplier >= 5 ? '#FF00FF' : (this.comboMultiplier >= 3 ? '#FFEA00' : (this.comboMultiplier >= 2 ? '#39FF14' : '#FFFFFF'))
+    });
+    
+    if (this.comboMultiplier > prevMultiplier) {
+      this.audio.powerup();
+      this.floatingTexts.push({
+        text: `${this.comboMultiplier}X COMBO!`,
+        x: this.width / 2,
+        y: this.height / 2,
+        vy: -0.5,
+        life: 90,
+        color: this.comboMultiplier >= 5 ? '#FF00FF' : (this.comboMultiplier >= 3 ? '#FFEA00' : '#39FF14'),
+        big: true
+      });
+    }
+  }
+
+  updateFloatingTexts(dt = 1) {
+    this.floatingTexts = this.floatingTexts.filter(t => {
+      t.y += t.vy * dt;
+      t.life -= dt;
+      return t.life > 0;
+    });
+  }
+
+  checkComboExpiry() {
+    if (this.combo > 0 && Date.now() - this.lastKillTime > this.comboWindow) {
+      this.combo = 0;
+      this.comboMultiplier = 1;
+    }
   }
 
   autoShoot(now) {
@@ -647,9 +713,8 @@ class GameEngine {
           enemy.health--;
           if (enemy.health <= 0) {
             this.enemies.splice(enemyIndex, 1);
-            const points = enemy.type === 'tank' ? 30 : (enemy.type === 'scout' ? 15 : 10);
-            this.score += points;
-            this.enemiesKilled++;
+            const basePoints = enemy.type === 'tank' ? 30 : (enemy.type === 'scout' ? 15 : 10);
+            this.registerKill(basePoints, enemy.x, enemy.y);
             this.createExplosion(enemy.x, enemy.y, enemy.color);
             this.audio.enemyExplode();
           } else {
@@ -776,6 +841,22 @@ class GameEngine {
     this.renderBoss();
     this.renderPowerups();
     this.renderParticles();
+    this.renderFloatingTexts();
+  }
+
+  renderFloatingTexts() {
+    this.floatingTexts.forEach(t => {
+      this.ctx.save();
+      this.ctx.globalAlpha = Math.min(1, t.life / 30);
+      this.ctx.fillStyle = t.color;
+      this.ctx.shadowColor = t.color;
+      this.ctx.shadowBlur = t.big ? 20 : 10;
+      this.ctx.font = t.big ? 'bold 28px "Press Start 2P", monospace' : 'bold 14px "Press Start 2P", monospace';
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(t.text, t.x, t.y);
+      this.ctx.restore();
+    });
+    this.ctx.textAlign = 'start';
   }
 
   renderPlayer() {
@@ -1066,12 +1147,16 @@ class GameEngine {
   }
 
   updateStats() {
+    const comboTimeLeft = Math.max(0, this.comboWindow - (Date.now() - this.lastKillTime)) / 1000;
     this.onStatsUpdate({
       score: this.score,
       health: this.health,
       survivalTime: this.survivalTime,
       enemiesKilled: this.enemiesKilled,
-      activePowerups: this.activePowerups
+      activePowerups: this.activePowerups,
+      combo: this.combo,
+      comboMultiplier: this.comboMultiplier,
+      comboTimeLeft: comboTimeLeft
     });
   }
 

@@ -187,6 +187,47 @@ body {
   letter-spacing: 2px;
 }
 
+.hud-combo {
+  background: rgba(0, 0, 0, 0.85);
+  border: 2px solid;
+  padding: 8px 20px;
+  font-family: 'Press Start 2P', cursive;
+  letter-spacing: 2px;
+  text-align: center;
+  min-width: 220px;
+  align-self: flex-start;
+}
+
+.combo-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 6px;
+}
+
+.combo-count {
+  font-size: 12px;
+}
+
+.combo-mult {
+  font-weight: bold;
+  transition: font-size 0.1s ease-out;
+}
+
+.combo-bar-bg {
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  position: relative;
+  overflow: hidden;
+}
+
+.combo-bar-fill {
+  height: 100%;
+  transition: width 0.05s linear;
+}
+
 .hud-label {
   color: #64748B;
   font-size: 12px;

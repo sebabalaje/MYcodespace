@@ -18,7 +18,10 @@ const Game = () => {
     health: 3,
     survivalTime: 0,
     enemiesKilled: 0,
-    activePowerups: []
+    activePowerups: [],
+    combo: 0,
+    comboMultiplier: 1,
+    comboTimeLeft: 0
   });
   const [leaderboard, setLeaderboard] = useState([]);
 
@@ -89,7 +92,10 @@ const Game = () => {
       health: 3,
       survivalTime: 0,
       enemiesKilled: 0,
-      activePowerups: []
+      activePowerups: [],
+      combo: 0,
+      comboMultiplier: 1,
+      comboTimeLeft: 0
     });
     startGame();
   };
@@ -136,6 +142,9 @@ const Game = () => {
           health={gameStats.health}
           survivalTime={gameStats.survivalTime}
           activePowerups={gameStats.activePowerups}
+          combo={gameStats.combo}
+          comboMultiplier={gameStats.comboMultiplier}
+          comboTimeLeft={gameStats.comboTimeLeft}
         />
       )}
 

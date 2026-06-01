@@ -12,7 +12,18 @@ const POWERUP_COLORS = {
   mega: '#FF00FF'
 };
 
-const HUD = ({ score, health, survivalTime, activePowerups }) => {
+const getComboColor = (mult) => {
+  if (mult >= 5) return '#FF00FF';
+  if (mult >= 3) return '#FFEA00';
+  if (mult >= 2) return '#39FF14';
+  return '#FFFFFF';
+};
+
+const HUD = ({ score, health, activePowerups, combo, comboMultiplier, comboTimeLeft }) => {
+  const showCombo = combo > 1;
+  const comboColor = getComboColor(comboMultiplier);
+  const comboPercent = Math.max(0, Math.min(100, (comboTimeLeft / 2) * 100));
+
   return (
     <div className="hud" data-testid="game-hud">
       <div className="hud-top">
@@ -20,6 +31,37 @@ const HUD = ({ score, health, survivalTime, activePowerups }) => {
           <div className="hud-label">SCORE</div>
           <div className="hud-value">{score}</div>
         </div>
+
+        {showCombo && (
+          <div 
+            className="hud-combo" 
+            data-testid="hud-combo"
+            style={{ borderColor: comboColor, color: comboColor }}
+          >
+            <div className="combo-row">
+              <span className="combo-count">{combo} HITS</span>
+              <span 
+                className="combo-mult"
+                style={{ 
+                  textShadow: `0 0 12px ${comboColor}`,
+                  fontSize: comboMultiplier >= 3 ? '28px' : '22px'
+                }}
+              >
+                x{comboMultiplier}
+              </span>
+            </div>
+            <div className="combo-bar-bg">
+              <div 
+                className="combo-bar-fill" 
+                style={{ 
+                  width: `${comboPercent}%`,
+                  background: comboColor,
+                  boxShadow: `0 0 8px ${comboColor}`
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         <div className="hud-health" data-testid="hud-health">
           <div className="hud-label">HEALTH</div>
