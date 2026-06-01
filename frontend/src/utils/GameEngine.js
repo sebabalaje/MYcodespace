@@ -149,6 +149,9 @@ class GameEngine {
       speed: 5
     };
 
+    this.lastFrameTime = performance.now();
+    this.lastStatsUpdate = 0;
+    this.lastMilestone = 0;
     this.running = true;
     this.gameLoop();
   }
@@ -156,37 +159,71 @@ class GameEngine {
   gameLoop() {
     if (!this.running) return;
 
+    const frameStart = performance.now();
+    const dt = Math.min((frameStart - this.lastFrameTime) / 16.667, 2);
+    this.lastFrameTime = frameStart;
+
     const now = Date.now();
     this.survivalTime = (now - this.startTime) / 1000;
 
-    this.update(now);
+    this.update(now, dt);
     this.render();
 
-    this.updateStats();
+    if (now - this.lastStatsUpdate > 100) {
+      this.updateStats();
+      this.lastStatsUpdate = now;
+    }
 
     this.animationFrameId = requestAnimationFrame(() => this.gameLoop());
   }
 
-  update(now) {
-    this.updatePlayer();
+  update(now, dt = 1) {
+    this.dt = dt;
+    this.checkMilestones();
+    this.updatePlayer(dt);
     this.autoShoot(now);
-    this.updateBullets();
+    this.updateBullets(dt);
     
     if (!this.bossActive) {
-      this.updateEnemies(now);
+      this.updateEnemies(now, dt);
       this.checkBossSpawn();
     } else {
-      this.updateBoss(now);
+      this.updateBoss(now, dt);
     }
     
-    this.updatePowerups(now);
-    this.updateParticles();
+    this.updatePowerups(now, dt);
+    this.updateParticles(dt);
     this.checkCollisions();
     this.updateActivePowerups();
   }
 
+  checkMilestones() {
+    const currentMilestone = Math.floor(this.score / 100);
+    if (currentMilestone > this.lastMilestone) {
+      this.lastMilestone = currentMilestone;
+      this.activateMegaWeapon();
+    }
+  }
+
+  activateMegaWeapon() {
+    const duration = 20000;
+    const existing = this.activePowerups.find(p => p.type === 'mega');
+    if (existing) {
+      existing.endTime = Date.now() + duration;
+      existing.remaining = duration / 1000;
+    } else {
+      this.activePowerups.push({
+        type: 'mega',
+        endTime: Date.now() + duration,
+        remaining: duration / 1000
+      });
+    }
+    this.audio.powerup();
+  }
+
   autoShoot(now) {
     const hasRapidFire = this.activePowerups.some(p => p.type === 'weapon');
+    const hasMega = this.activePowerups.some(p => p.type === 'mega');
     const difficulty = this.getDifficulty();
     
     let fireRate = 350 - difficulty * 15;
@@ -195,45 +232,65 @@ class GameEngine {
     if (hasRapidFire) {
       fireRate = Math.max(fireRate * 0.5, 80);
     }
+    if (hasMega) {
+      fireRate = Math.max(fireRate * 0.7, 100);
+    }
 
     if (now - this.lastShot < fireRate) return;
 
-    this.bullets.push({
-      x: this.player.x,
-      y: this.player.y - this.player.height / 2,
-      width: 4,
-      height: 12,
-      speed: 8,
-      color: '#00F3FF'
-    });
-
-    this.audio.shoot();
-
-    if (hasRapidFire) {
+    if (hasMega) {
+      const angles = [-0.3, -0.15, 0, 0.15, 0.3];
+      angles.forEach(angle => {
+        this.bullets.push({
+          x: this.player.x,
+          y: this.player.y - this.player.height / 2,
+          width: 5,
+          height: 14,
+          speed: 9,
+          vx: Math.sin(angle) * 9,
+          vy: -Math.cos(angle) * 9,
+          color: '#FFEA00',
+          isMega: true
+        });
+      });
+      this.audio.shoot();
+    } else {
       this.bullets.push({
-        x: this.player.x - 15,
+        x: this.player.x,
         y: this.player.y - this.player.height / 2,
         width: 4,
         height: 12,
         speed: 8,
         color: '#00F3FF'
       });
-      this.bullets.push({
-        x: this.player.x + 15,
-        y: this.player.y - this.player.height / 2,
-        width: 4,
-        height: 12,
-        speed: 8,
-        color: '#00F3FF'
-      });
+      this.audio.shoot();
+
+      if (hasRapidFire) {
+        this.bullets.push({
+          x: this.player.x - 15,
+          y: this.player.y - this.player.height / 2,
+          width: 4,
+          height: 12,
+          speed: 8,
+          color: '#00F3FF'
+        });
+        this.bullets.push({
+          x: this.player.x + 15,
+          y: this.player.y - this.player.height / 2,
+          width: 4,
+          height: 12,
+          speed: 8,
+          color: '#00F3FF'
+        });
+      }
     }
 
     this.lastShot = now;
   }
 
-  updatePlayer() {
+  updatePlayer(dt = 1) {
     const hasSpeedBoost = this.activePowerups.some(p => p.type === 'speed');
-    const speed = hasSpeedBoost ? this.player.speed * 1.5 : this.player.speed;
+    const speed = (hasSpeedBoost ? this.player.speed * 1.5 : this.player.speed) * dt;
 
     if (this.keys['ArrowLeft'] || this.keys['a']) {
       this.player.x = Math.max(this.player.width / 2, this.player.x - speed);
@@ -301,88 +358,60 @@ class GameEngine {
     this.lastShot = now;
   }
 
-  updateBullets() {
+  updateBullets(dt = 1) {
     this.bullets = this.bullets.filter(bullet => {
-      bullet.y -= bullet.speed;
-      return bullet.y > -bullet.height;
+      if (bullet.isMega && bullet.vy !== undefined) {
+        bullet.x += bullet.vx * dt;
+        bullet.y += bullet.vy * dt;
+      } else {
+        bullet.y -= bullet.speed * dt;
+      }
+      return bullet.y > -bullet.height && bullet.x > -50 && bullet.x < this.width + 50;
     });
 
     this.enemyBullets = this.enemyBullets.filter(bullet => {
       if (bullet.isBossBullet && bullet.vx !== undefined) {
-        bullet.x += bullet.vx;
-        bullet.y += bullet.vy;
+        bullet.x += bullet.vx * dt;
+        bullet.y += bullet.vy * dt;
       } else {
-        bullet.y += bullet.speed;
+        bullet.y += bullet.speed * dt;
       }
       return bullet.y < this.height + bullet.height && bullet.x > -50 && bullet.x < this.width + 50;
     });
   }
 
   getDifficulty() {
-    const scoreDifficulty = this.score / 150;
-    const timeDifficulty = Math.max(0, (this.survivalTime - 10) / 40);
+    const scoreDifficulty = this.score / 100;
+    const timeDifficulty = Math.max(0, (this.survivalTime - 8) / 30);
     return scoreDifficulty + timeDifficulty;
   }
 
-  updateEnemies(now) {
+  updateEnemies(now, dt = 1) {
     const difficulty = this.getDifficulty();
-    const spawnRate = Math.max(1200 - difficulty * 60, 250);
+    const spawnRate = Math.max(1100 - difficulty * 90, 180);
+    const multiSpawn = difficulty > 4 ? 2 : 1;
+    const tripleSpawn = difficulty > 8 ? 1 : 0;
 
     if (now - this.lastEnemySpawn > spawnRate) {
-      const enemySpeed = 0.8 + difficulty * 0.18;
-      
-      const typeRoll = Math.random();
-      let enemyType, enemyColor, enemyHealth, enemySize;
-      
-      if (difficulty < 2) {
-        enemyType = 'grunt';
-        enemyColor = '#FF003C';
-        enemyHealth = 1;
-        enemySize = 40;
-      } else if (typeRoll < 0.5) {
-        enemyType = 'grunt';
-        enemyColor = '#FF003C';
-        enemyHealth = 1;
-        enemySize = 40;
-      } else if (typeRoll < 0.8) {
-        enemyType = 'scout';
-        enemyColor = '#FF8800';
-        enemyHealth = 1;
-        enemySize = 32;
-      } else {
-        enemyType = 'tank';
-        enemyColor = '#B026FF';
-        enemyHealth = 3;
-        enemySize = 50;
+      const spawnCount = multiSpawn + tripleSpawn;
+      for (let i = 0; i < spawnCount; i++) {
+        this.spawnEnemy(difficulty);
       }
-      
-      this.enemies.push({
-        x: Math.random() * (this.width - 40) + 20,
-        y: -40,
-        width: enemySize,
-        height: enemySize,
-        speed: enemyType === 'scout' ? enemySpeed * 1.6 : (enemyType === 'tank' ? enemySpeed * 0.7 : enemySpeed),
-        health: enemyHealth,
-        maxHealth: enemyHealth,
-        pattern: Math.floor(Math.random() * 3),
-        type: enemyType,
-        color: enemyColor
-      });
       this.lastEnemySpawn = now;
     }
 
     this.enemies = this.enemies.filter(enemy => {
-      enemy.y += enemy.speed;
+      enemy.y += enemy.speed * dt;
 
       if (enemy.pattern === 1) {
-        enemy.x += Math.sin(enemy.y * 0.05) * 2;
+        enemy.x += Math.sin(enemy.y * 0.05) * 2 * dt;
       } else if (enemy.pattern === 2) {
-        enemy.x += Math.cos(enemy.y * 0.03) * 3;
+        enemy.x += Math.cos(enemy.y * 0.03) * 3 * dt;
       }
 
       enemy.x = Math.max(20, Math.min(this.width - 20, enemy.x));
 
-      const shootChance = enemy.type === 'tank' ? 0.015 : (enemy.type === 'scout' ? 0.005 : 0.008);
+      const shootChance = (enemy.type === 'tank' ? 0.015 : (enemy.type === 'scout' ? 0.005 : 0.008)) * dt;
       if (Math.random() < shootChance && enemy.y > 0) {
         this.enemyBullets.push({
           x: enemy.x,
@@ -395,6 +424,47 @@ class GameEngine {
       }
 
       return enemy.y < this.height + enemy.height && enemy.health > 0;
+    });
+  }
+
+  spawnEnemy(difficulty) {
+    const enemySpeed = 0.8 + difficulty * 0.18;
+    const typeRoll = Math.random();
+    let enemyType, enemyColor, enemyHealth, enemySize;
+    
+    if (difficulty < 2) {
+      enemyType = 'grunt';
+      enemyColor = '#FF003C';
+      enemyHealth = 1;
+      enemySize = 40;
+    } else if (typeRoll < 0.5) {
+      enemyType = 'grunt';
+      enemyColor = '#FF003C';
+      enemyHealth = 1;
+      enemySize = 40;
+    } else if (typeRoll < 0.8) {
+      enemyType = 'scout';
+      enemyColor = '#FF8800';
+      enemyHealth = 1;
+      enemySize = 32;
+    } else {
+      enemyType = 'tank';
+      enemyColor = '#B026FF';
+      enemyHealth = 3;
+      enemySize = 50;
+    }
+    
+    this.enemies.push({
+      x: Math.random() * (this.width - 40) + 20,
+      y: -40,
+      width: enemySize,
+      height: enemySize,
+      speed: enemyType === 'scout' ? enemySpeed * 1.6 : (enemyType === 'tank' ? enemySpeed * 0.7 : enemySpeed),
+      health: enemyHealth,
+      maxHealth: enemyHealth,
+      pattern: Math.floor(Math.random() * 3),
+      type: enemyType,
+      color: enemyColor
     });
   }
 
@@ -425,16 +495,16 @@ class GameEngine {
     };
   }
 
-  updateBoss(now) {
+  updateBoss(now, dt = 1) {
     if (!this.boss) return;
 
     if (this.boss.y < 100) {
-      this.boss.y += this.boss.speed;
+      this.boss.y += this.boss.speed * dt;
     } else {
-      this.boss.phaseTimer++;
+      this.boss.phaseTimer += dt;
 
       if (this.boss.phaseTimer < 120) {
-        this.boss.x += this.boss.direction * 3;
+        this.boss.x += this.boss.direction * 3 * dt;
         if (this.boss.x <= 80 || this.boss.x >= this.width - 80) {
           this.boss.direction *= -1;
         }
@@ -527,7 +597,7 @@ class GameEngine {
   }
 
 
-  updatePowerups(now) {
+  updatePowerups(now, dt = 1) {
     const difficulty = this.getDifficulty();
     const spawnInterval = Math.max(8000 - difficulty * 300, 5000);
     
@@ -547,16 +617,16 @@ class GameEngine {
     }
 
     this.powerups = this.powerups.filter(powerup => {
-      powerup.y += powerup.speed;
+      powerup.y += powerup.speed * dt;
       return powerup.y < this.height + powerup.height;
     });
   }
 
-  updateParticles() {
+  updateParticles(dt = 1) {
     this.particles = this.particles.filter(particle => {
-      particle.x += particle.vx;
-      particle.y += particle.vy;
-      particle.life -= 1;
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.life -= dt;
       return particle.life > 0;
     });
   }
@@ -689,7 +759,7 @@ class GameEngine {
 
     if (this.backgroundImage.complete) {
       const difficulty = this.getDifficulty();
-      const scrollSpeed = 1 + difficulty * 0.2;
+      const scrollSpeed = (1 + difficulty * 0.2) * (this.dt || 1);
       this.backgroundOffset += scrollSpeed;
       
       const bgHeight = this.height;
