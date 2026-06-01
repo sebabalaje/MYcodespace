@@ -47,8 +47,8 @@ const Menu = ({ type, onStart, onRestart, onMenu, stats, onSubmitScore, leaderbo
               lineHeight: '2'
             }}>
               <p>ARROW KEYS or MOUSE - Move</p>
-              <p>SPACEBAR or CLICK - Shoot</p>
-              <p>ESC - Pause</p>
+              <p>AUTO-FIRE ENABLED</p>
+              <p>COLLECT POWER-UPS</p>
             </div>
           </div>
 
