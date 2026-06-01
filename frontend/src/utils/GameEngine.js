@@ -1,9 +1,13 @@
+import audioManager from './AudioManager';
+
+
 class GameEngine {
   constructor(canvas, onStatsUpdate) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.onStatsUpdate = onStatsUpdate;
     this.onGameOver = null;
+    this.audio = audioManager;
 
     this.width = canvas.width;
     this.height = canvas.height;
@@ -52,13 +56,55 @@ class GameEngine {
 
   loadAssets() {
     this.backgroundImage = new Image();
+    this.backgroundImage.crossOrigin = 'anonymous';
     this.backgroundImage.src = 'https://static.prod-images.emergentagent.com/jobs/9df488b7-8900-4e46-9526-b359d371d69a/images/ae4a56b4a29a1bec20e4eed230df3f360f6469f70ed682f76e7af0e84a4f822b.png';
 
     this.playerImage = new Image();
+    this.playerImage.crossOrigin = 'anonymous';
     this.playerImage.src = 'https://static.prod-images.emergentagent.com/jobs/9df488b7-8900-4e46-9526-b359d371d69a/images/3d365c01255f56f288e93ceb77ef8800baa455c01805a5ddfd924d2927fb0130.png';
+    this.playerImage.onload = () => {
+      this.playerImageProcessed = this.removeWhiteBackground(this.playerImage);
+    };
 
     this.enemyImage = new Image();
+    this.enemyImage.crossOrigin = 'anonymous';
     this.enemyImage.src = 'https://static.prod-images.emergentagent.com/jobs/9df488b7-8900-4e46-9526-b359d371d69a/images/75a6cfd647df64fad06ed24a17ff2e5e7256c20c13babd39b16345e95fb59b64.png';
+    this.enemyImage.onload = () => {
+      this.enemyImageProcessed = this.removeWhiteBackground(this.enemyImage);
+    };
+  }
+
+  removeWhiteBackground(img) {
+    const offscreen = document.createElement('canvas');
+    offscreen.width = img.naturalWidth || img.width;
+    offscreen.height = img.naturalHeight || img.height;
+    const ctx = offscreen.getContext('2d');
+    
+    try {
+      ctx.drawImage(img, 0, 0);
+      const imageData = ctx.getImageData(0, 0, offscreen.width, offscreen.height);
+      const data = imageData.data;
+      
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        
+        if (r > 230 && g > 230 && b > 230) {
+          data[i + 3] = 0;
+        } else if (r > 200 && g > 200 && b > 200) {
+          const avg = (r + g + b) / 3;
+          data[i + 3] = Math.max(0, 255 - (avg - 180) * 3);
+        }
+      }
+      
+      ctx.putImageData(imageData, 0, 0);
+    } catch (e) {
+      console.warn('Could not process image, using original:', e);
+      return img;
+    }
+    
+    return offscreen;
   }
 
   setupEventListeners() {
@@ -161,6 +207,8 @@ class GameEngine {
       color: '#00F3FF'
     });
 
+    this.audio.shoot();
+
     if (hasRapidFire) {
       this.bullets.push({
         x: this.player.x - 15,
@@ -228,6 +276,8 @@ class GameEngine {
       speed: 8,
       color: '#00F3FF'
     });
+
+    this.audio.shoot();
 
     if (hasRapidFire) {
       this.bullets.push({
@@ -357,6 +407,7 @@ class GameEngine {
   spawnBoss() {
     this.bossActive = true;
     this.enemies = [];
+    this.audio.bossSpawn();
     
     const bossHealth = 10 + (this.bossLevel - 1) * 5;
     
@@ -444,6 +495,7 @@ class GameEngine {
     const scoreBonus = 100 * this.bossLevel;
     this.score += scoreBonus;
     this.enemiesKilled++;
+    this.audio.bossDefeat();
     
     this.createExplosion(bossX, bossY, '#FF003C');
     this.createExplosion(bossX - 20, bossY - 20, '#FFEA00');
@@ -529,6 +581,7 @@ class GameEngine {
             this.score += points;
             this.enemiesKilled++;
             this.createExplosion(enemy.x, enemy.y, enemy.color);
+            this.audio.enemyExplode();
           } else {
             this.createExplosion(bullet.x, bullet.y, '#FFEA00');
           }
@@ -539,6 +592,7 @@ class GameEngine {
         this.bullets.splice(bulletIndex, 1);
         this.boss.health--;
         this.createExplosion(bullet.x, bullet.y, '#FFEA00');
+        this.audio.bossHit();
         
         if (this.boss.health <= 0) {
           this.defeatBoss();
@@ -557,6 +611,7 @@ class GameEngine {
           this.health--;
           this.invulnerableUntil = now + 1500;
           this.createExplosion(enemy.x, enemy.y, '#FFEA00');
+          this.audio.playerHit();
           if (this.health <= 0) {
             this.gameOver();
           }
@@ -567,6 +622,7 @@ class GameEngine {
         this.health--;
         this.invulnerableUntil = now + 1500;
         this.createExplosion(this.player.x, this.player.y, '#FFEA00');
+        this.audio.playerHit();
         if (this.health <= 0) {
           this.gameOver();
         }
@@ -578,6 +634,7 @@ class GameEngine {
           this.health--;
           this.invulnerableUntil = now + 1500;
           this.createExplosion(this.player.x, this.player.y, '#FFEA00');
+          this.audio.playerHit();
           if (this.health <= 0) {
             this.gameOver();
           }
@@ -590,6 +647,7 @@ class GameEngine {
         this.powerups.splice(index, 1);
         this.activatePowerup(powerup.type);
         this.createExplosion(powerup.x, powerup.y, '#39FF14');
+        this.audio.powerup();
       }
     });
   }
@@ -655,21 +713,30 @@ class GameEngine {
     const now = Date.now();
     const isInvulnerable = now < this.invulnerableUntil;
     
+    this.ctx.save();
+    
     if (hasShield) {
       this.ctx.strokeStyle = '#39FF14';
       this.ctx.lineWidth = 3;
+      this.ctx.shadowColor = '#39FF14';
+      this.ctx.shadowBlur = 20;
       this.ctx.beginPath();
       this.ctx.arc(this.player.x, this.player.y, this.player.width / 2 + 10, 0, Math.PI * 2);
       this.ctx.stroke();
+      this.ctx.shadowBlur = 0;
     }
 
     if (isInvulnerable && !hasShield) {
       this.ctx.globalAlpha = Math.sin(Date.now() / 100) * 0.5 + 0.5;
     }
 
-    if (this.playerImage.complete) {
+    this.ctx.shadowColor = '#00F3FF';
+    this.ctx.shadowBlur = 15;
+
+    const playerImg = this.playerImageProcessed || this.playerImage;
+    if (playerImg && (this.playerImage.complete)) {
       this.ctx.drawImage(
-        this.playerImage,
+        playerImg,
         this.player.x - this.player.width / 2,
         this.player.y - this.player.height / 2,
         this.player.width,
@@ -677,36 +744,62 @@ class GameEngine {
       );
     } else {
       this.ctx.fillStyle = '#00F3FF';
-      this.ctx.fillRect(
-        this.player.x - this.player.width / 2,
-        this.player.y - this.player.height / 2,
-        this.player.width,
-        this.player.height
-      );
+      this.ctx.beginPath();
+      this.ctx.moveTo(this.player.x, this.player.y - this.player.height / 2);
+      this.ctx.lineTo(this.player.x + this.player.width / 2, this.player.y + this.player.height / 2);
+      this.ctx.lineTo(this.player.x - this.player.width / 2, this.player.y + this.player.height / 2);
+      this.ctx.closePath();
+      this.ctx.fill();
     }
-
-    this.ctx.globalAlpha = 1;
+    
+    this.ctx.restore();
   }
 
   renderBullets() {
     this.bullets.forEach(bullet => {
-      this.ctx.fillStyle = bullet.color;
-      this.ctx.fillRect(bullet.x - bullet.width / 2, bullet.y, bullet.width, bullet.height);
-      
+      this.ctx.save();
       this.ctx.shadowColor = bullet.color;
-      this.ctx.shadowBlur = 10;
-      this.ctx.fillRect(bullet.x - bullet.width / 2, bullet.y, bullet.width, bullet.height);
-      this.ctx.shadowBlur = 0;
+      this.ctx.shadowBlur = 12;
+      this.ctx.fillStyle = bullet.color;
+      
+      this.ctx.beginPath();
+      this.ctx.ellipse(
+        bullet.x, 
+        bullet.y + bullet.height / 2, 
+        bullet.width / 2 + 1, 
+        bullet.height / 2 + 2, 
+        0, 0, Math.PI * 2
+      );
+      this.ctx.fill();
+      
+      this.ctx.fillStyle = '#FFFFFF';
+      this.ctx.beginPath();
+      this.ctx.ellipse(
+        bullet.x, 
+        bullet.y + bullet.height / 2, 
+        bullet.width / 4, 
+        bullet.height / 3, 
+        0, 0, Math.PI * 2
+      );
+      this.ctx.fill();
+      this.ctx.restore();
     });
 
     this.enemyBullets.forEach(bullet => {
-      this.ctx.fillStyle = bullet.color;
-      this.ctx.fillRect(bullet.x - bullet.width / 2, bullet.y, bullet.width, bullet.height);
-      
+      this.ctx.save();
       this.ctx.shadowColor = bullet.color;
-      this.ctx.shadowBlur = 10;
-      this.ctx.fillRect(bullet.x - bullet.width / 2, bullet.y, bullet.width, bullet.height);
-      this.ctx.shadowBlur = 0;
+      this.ctx.shadowBlur = 12;
+      this.ctx.fillStyle = bullet.color;
+      
+      this.ctx.beginPath();
+      this.ctx.arc(bullet.x, bullet.y, bullet.width / 2 + 2, 0, Math.PI * 2);
+      this.ctx.fill();
+      
+      this.ctx.fillStyle = '#FFFFFF';
+      this.ctx.beginPath();
+      this.ctx.arc(bullet.x, bullet.y, bullet.width / 3, 0, Math.PI * 2);
+      this.ctx.fill();
+      this.ctx.restore();
     });
   }
 
@@ -714,28 +807,31 @@ class GameEngine {
     this.enemies.forEach(enemy => {
       this.ctx.save();
       
+      const auraSize = 12 + Math.sin(Date.now() * 0.005) * 4;
       this.ctx.shadowColor = enemy.color;
-      this.ctx.shadowBlur = 15;
-      
-      const aura = 4 + Math.sin(Date.now() * 0.005) * 2;
-      this.ctx.strokeStyle = enemy.color;
-      this.ctx.lineWidth = 2;
-      this.ctx.strokeRect(
-        enemy.x - enemy.width / 2 - aura / 2,
-        enemy.y - enemy.height / 2 - aura / 2,
-        enemy.width + aura,
-        enemy.height + aura
-      );
+      this.ctx.shadowBlur = auraSize;
       
       if (this.enemyImage.complete) {
+        const enemyImg = this.enemyImageProcessed || this.enemyImage;
         if (enemy.type === 'scout') {
-          this.ctx.filter = 'hue-rotate(40deg) brightness(1.2)';
+          this.ctx.filter = 'hue-rotate(40deg) brightness(1.3) saturate(1.4)';
         } else if (enemy.type === 'tank') {
-          this.ctx.filter = 'hue-rotate(280deg) brightness(0.9) saturate(1.5)';
+          this.ctx.filter = 'hue-rotate(280deg) brightness(1.1) saturate(1.6)';
+        } else {
+          this.ctx.filter = 'brightness(1.1) saturate(1.3)';
         }
         
         this.ctx.drawImage(
-          this.enemyImage,
+          enemyImg,
+          enemy.x - enemy.width / 2,
+          enemy.y - enemy.height / 2,
+          enemy.width,
+          enemy.height
+        );
+        
+        this.ctx.shadowBlur = auraSize / 2;
+        this.ctx.drawImage(
+          enemyImg,
           enemy.x - enemy.width / 2,
           enemy.y - enemy.height / 2,
           enemy.width,
@@ -745,29 +841,28 @@ class GameEngine {
         this.ctx.filter = 'none';
       } else {
         this.ctx.fillStyle = enemy.color;
-        this.ctx.fillRect(
-          enemy.x - enemy.width / 2,
-          enemy.y - enemy.height / 2,
-          enemy.width,
-          enemy.height
-        );
+        this.ctx.beginPath();
+        this.ctx.moveTo(enemy.x, enemy.y - enemy.height / 2);
+        this.ctx.lineTo(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2);
+        this.ctx.lineTo(enemy.x - enemy.width / 2, enemy.y + enemy.height / 2);
+        this.ctx.closePath();
+        this.ctx.fill();
       }
       
       this.ctx.shadowBlur = 0;
+      this.ctx.restore();
       
-      if (enemy.type === 'tank' && enemy.maxHealth > 1) {
+      if (enemy.type === 'tank' && enemy.maxHealth > 1 && enemy.health < enemy.maxHealth) {
         const barWidth = enemy.width;
         const barHeight = 3;
         const healthPercent = enemy.health / enemy.maxHealth;
         
-        this.ctx.fillStyle = '#333';
+        this.ctx.fillStyle = 'rgba(0,0,0,0.6)';
         this.ctx.fillRect(enemy.x - barWidth / 2, enemy.y - enemy.height / 2 - 8, barWidth, barHeight);
         
         this.ctx.fillStyle = enemy.color;
         this.ctx.fillRect(enemy.x - barWidth / 2, enemy.y - enemy.height / 2 - 8, barWidth * healthPercent, barHeight);
       }
-      
-      this.ctx.restore();
     });
   }
 
@@ -776,22 +871,24 @@ class GameEngine {
     
     this.ctx.save();
     
-    const pulseSize = Math.sin(Date.now() * 0.005) * 5 + 10;
-    this.ctx.strokeStyle = '#FF003C';
-    this.ctx.lineWidth = 3;
+    const pulseGlow = 25 + Math.sin(Date.now() * 0.005) * 10;
     this.ctx.shadowColor = '#FF003C';
-    this.ctx.shadowBlur = 25;
-    this.ctx.strokeRect(
-      this.boss.x - this.boss.width / 2 - pulseSize / 2,
-      this.boss.y - this.boss.height / 2 - pulseSize / 2,
-      this.boss.width + pulseSize,
-      this.boss.height + pulseSize
-    );
+    this.ctx.shadowBlur = pulseGlow;
     
     if (this.enemyImage.complete) {
-      this.ctx.filter = 'hue-rotate(0deg) brightness(1.3) saturate(2) contrast(1.2)';
+      const enemyImg = this.enemyImageProcessed || this.enemyImage;
+      this.ctx.filter = 'hue-rotate(0deg) brightness(1.4) saturate(2.2) contrast(1.3)';
       this.ctx.drawImage(
-        this.enemyImage,
+        enemyImg,
+        this.boss.x - this.boss.width / 2,
+        this.boss.y - this.boss.height / 2,
+        this.boss.width,
+        this.boss.height
+      );
+      
+      this.ctx.shadowBlur = pulseGlow / 2;
+      this.ctx.drawImage(
+        enemyImg,
         this.boss.x - this.boss.width / 2,
         this.boss.y - this.boss.height / 2,
         this.boss.width,
@@ -834,38 +931,67 @@ class GameEngine {
   }
 
   renderPowerups() {
+    const symbols = {
+      shield: 'S',
+      weapon: 'W',
+      speed: '>>'
+    };
+    const colors = {
+      shield: '#39FF14',
+      weapon: '#00F3FF',
+      speed: '#FFEA00'
+    };
+
     this.powerups.forEach(powerup => {
-      const colors = {
-        shield: '#39FF14',
-        weapon: '#00F3FF',
-        speed: '#FFEA00'
-      };
-
-      this.ctx.fillStyle = colors[powerup.type];
-      this.ctx.fillRect(
-        powerup.x - powerup.width / 2,
-        powerup.y - powerup.height / 2,
-        powerup.width,
-        powerup.height
-      );
-
-      this.ctx.strokeStyle = colors[powerup.type];
-      this.ctx.lineWidth = 2;
-      this.ctx.strokeRect(
-        powerup.x - powerup.width / 2,
-        powerup.y - powerup.height / 2,
-        powerup.width,
-        powerup.height
-      );
+      const color = colors[powerup.type];
+      const symbol = symbols[powerup.type];
+      const rotation = Date.now() * 0.003;
+      const pulse = Math.sin(Date.now() * 0.008) * 0.15 + 1;
+      const size = powerup.width / 2 * pulse;
+      
+      this.ctx.save();
+      this.ctx.translate(powerup.x, powerup.y);
+      this.ctx.rotate(rotation);
+      
+      this.ctx.shadowColor = color;
+      this.ctx.shadowBlur = 20;
+      
+      this.ctx.fillStyle = color;
+      this.ctx.beginPath();
+      this.ctx.moveTo(0, -size);
+      this.ctx.lineTo(size, 0);
+      this.ctx.lineTo(0, size);
+      this.ctx.lineTo(-size, 0);
+      this.ctx.closePath();
+      this.ctx.fill();
+      
+      this.ctx.strokeStyle = '#FFF';
+      this.ctx.lineWidth = 1.5;
+      this.ctx.stroke();
+      
+      this.ctx.restore();
+      
+      this.ctx.save();
+      this.ctx.fillStyle = '#000';
+      this.ctx.font = 'bold 10px "Press Start 2P", monospace';
+      this.ctx.textAlign = 'center';
+      this.ctx.textBaseline = 'middle';
+      this.ctx.fillText(symbol, powerup.x, powerup.y);
+      this.ctx.restore();
     });
   }
 
   renderParticles() {
     this.particles.forEach(particle => {
+      this.ctx.save();
       this.ctx.fillStyle = particle.color;
+      this.ctx.shadowColor = particle.color;
+      this.ctx.shadowBlur = 8;
       this.ctx.globalAlpha = particle.life / 30;
-      this.ctx.fillRect(particle.x - 2, particle.y - 2, 4, 4);
-      this.ctx.globalAlpha = 1;
+      this.ctx.beginPath();
+      this.ctx.arc(particle.x, particle.y, 3, 0, Math.PI * 2);
+      this.ctx.fill();
+      this.ctx.restore();
     });
   }
 
@@ -881,6 +1007,7 @@ class GameEngine {
 
   gameOver() {
     this.running = false;
+    this.audio.gameOver();
     if (this.onGameOver) {
       this.onGameOver({
         score: this.score,

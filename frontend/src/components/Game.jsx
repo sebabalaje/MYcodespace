@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import GameEngine from '@/utils/GameEngine';
+import audioManager from '@/utils/AudioManager';
 import Menu from '@/components/Menu';
 import HUD from '@/components/HUD';
 import axios from 'axios';
@@ -11,6 +12,7 @@ const Game = () => {
   const canvasRef = useRef(null);
   const gameEngineRef = useRef(null);
   const [gameState, setGameState] = useState('menu');
+  const [muted, setMuted] = useState(false);
   const [gameStats, setGameStats] = useState({
     score: 0,
     health: 3,
@@ -53,6 +55,10 @@ const Game = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    audioManager.init();
+    audioManager.resume();
+    audioManager.uiClick();
+
     setGameState('playing');
     
     const engine = new GameEngine(canvas, (stats) => {
@@ -66,6 +72,12 @@ const Game = () => {
 
     gameEngineRef.current = engine;
     engine.start();
+  };
+
+  const toggleMute = () => {
+    audioManager.init();
+    const isMuted = audioManager.toggleMute();
+    setMuted(isMuted);
   };
 
   const restartGame = () => {
@@ -108,6 +120,15 @@ const Game = () => {
       />
       
       <div className="crt-overlay"></div>
+
+      <button
+        className="sound-toggle"
+        onClick={toggleMute}
+        data-testid="sound-toggle-button"
+        aria-label={muted ? 'Unmute' : 'Mute'}
+      >
+        {muted ? 'SOUND: OFF' : 'SOUND: ON'}
+      </button>
 
       {gameState === 'playing' && (
         <HUD 
