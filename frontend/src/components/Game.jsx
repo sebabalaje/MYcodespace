@@ -13,6 +13,7 @@ const Game = () => {
   const gameEngineRef = useRef(null);
   const [gameState, setGameState] = useState('menu');
   const [muted, setMuted] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [gameStats, setGameStats] = useState({
     score: 0,
     health: 3,
@@ -73,8 +74,18 @@ const Game = () => {
       setGameState('gameover');
     };
 
+    engine.onPause = (isPaused) => {
+      setPaused(isPaused);
+    };
+
     gameEngineRef.current = engine;
     engine.start();
+  };
+
+  const togglePauseFromUI = () => {
+    if (gameEngineRef.current) {
+      gameEngineRef.current.togglePause();
+    }
   };
 
   const toggleMute = () => {
@@ -87,6 +98,7 @@ const Game = () => {
     if (gameEngineRef.current) {
       gameEngineRef.current.cleanup();
     }
+    setPaused(false);
     setGameStats({
       score: 0,
       health: 3,
@@ -104,6 +116,7 @@ const Game = () => {
     if (gameEngineRef.current) {
       gameEngineRef.current.cleanup();
     }
+    setPaused(false);
     setGameState('menu');
   };
 
@@ -135,6 +148,41 @@ const Game = () => {
       >
         {muted ? 'SOUND: OFF' : 'SOUND: ON'}
       </button>
+
+      {gameState === 'playing' && (
+        <button
+          className="pause-toggle"
+          onClick={togglePauseFromUI}
+          data-testid="pause-toggle-button"
+        >
+          {paused ? 'RESUME' : 'PAUSE'}
+        </button>
+      )}
+
+      {gameState === 'playing' && paused && (
+        <div className="pause-menu" data-testid="pause-menu">
+          <div className="pause-content">
+            <h2 className="pause-title">PAUSED</h2>
+            <p className="pause-hint">PRESS ESC OR P TO RESUME</p>
+            <div className="pause-actions">
+              <button 
+                className="arcade-button" 
+                onClick={togglePauseFromUI}
+                data-testid="resume-game-button"
+              >
+                RESUME
+              </button>
+              <button 
+                className="arcade-button secondary" 
+                onClick={returnToMenu}
+                data-testid="quit-to-menu-button"
+              >
+                QUIT TO MENU
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {gameState === 'playing' && (
         <HUD 

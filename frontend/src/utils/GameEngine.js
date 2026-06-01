@@ -54,6 +54,8 @@ class GameEngine {
     this.enemyImage = null;
 
     this.running = false;
+    this.paused = false;
+    this.onPause = null;
     this.animationFrameId = null;
 
     this.loadAssets();
@@ -119,6 +121,10 @@ class GameEngine {
       if (e.key === ' ') {
         e.preventDefault();
       }
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        this.togglePause();
+      }
     };
 
     this.keyUpHandler = (e) => {
@@ -162,15 +168,36 @@ class GameEngine {
     this.gameLoop();
   }
 
+  togglePause() {
+    if (!this.running) return;
+    this.paused = !this.paused;
+    if (!this.paused) {
+      this.lastFrameTime = performance.now();
+      this.pauseOffset = (this.pauseOffset || 0) + (Date.now() - this.pauseStart);
+    } else {
+      this.pauseStart = Date.now();
+    }
+    if (this.onPause) {
+      this.onPause(this.paused);
+    }
+  }
+
   gameLoop() {
     if (!this.running) return;
 
     const frameStart = performance.now();
+    
+    if (this.paused) {
+      this.renderPauseOverlay();
+      this.animationFrameId = requestAnimationFrame(() => this.gameLoop());
+      return;
+    }
+
     const dt = Math.min((frameStart - this.lastFrameTime) / 16.667, 2);
     this.lastFrameTime = frameStart;
 
     const now = Date.now();
-    this.survivalTime = (now - this.startTime) / 1000;
+    this.survivalTime = (now - this.startTime - (this.pauseOffset || 0)) / 1000;
 
     this.update(now, dt);
     this.render();
@@ -181,6 +208,25 @@ class GameEngine {
     }
 
     this.animationFrameId = requestAnimationFrame(() => this.gameLoop());
+  }
+
+  renderPauseOverlay() {
+    this.ctx.fillStyle = 'rgba(5, 5, 10, 0.7)';
+    this.ctx.fillRect(0, 0, this.width, this.height);
+    
+    this.ctx.save();
+    this.ctx.fillStyle = '#00F3FF';
+    this.ctx.shadowColor = '#00F3FF';
+    this.ctx.shadowBlur = 25;
+    this.ctx.font = 'bold 48px "Press Start 2P", monospace';
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('PAUSED', this.width / 2, this.height / 2 - 20);
+    
+    this.ctx.font = 'bold 14px "Press Start 2P", monospace';
+    this.ctx.shadowBlur = 10;
+    this.ctx.fillText('PRESS ESC OR P TO RESUME', this.width / 2, this.height / 2 + 40);
+    this.ctx.restore();
+    this.ctx.textAlign = 'start';
   }
 
   update(now, dt = 1) {
@@ -214,7 +260,7 @@ class GameEngine {
   }
 
   activateMegaWeapon() {
-    const duration = 20000;
+    const duration = 5000;
     const existing = this.activePowerups.find(p => p.type === 'mega');
     if (existing) {
       existing.endTime = Date.now() + duration;
@@ -381,6 +427,38 @@ class GameEngine {
 
       this.player.x = Math.max(this.player.width / 2, Math.min(this.width - this.player.width / 2, this.player.x));
       this.player.y = Math.max(this.player.height / 2, Math.min(this.height - this.player.height / 2, this.player.y));
+    }
+
+    this.emitShipTrail(hasSpeedBoost);
+  }
+
+  emitShipTrail(boosted) {
+    const trailColor = boosted ? '#FFEA00' : '#00F3FF';
+    const baseY = this.player.y + this.player.height / 2 - 4;
+    
+    for (let i = 0; i < 2; i++) {
+      const offsetX = (Math.random() - 0.5) * 18;
+      this.particles.push({
+        x: this.player.x + offsetX,
+        y: baseY,
+        vx: (Math.random() - 0.5) * 0.6,
+        vy: 1.5 + Math.random() * 1.5,
+        life: 18 + Math.random() * 10,
+        color: trailColor,
+        isTrail: true
+      });
+    }
+    
+    if (Math.random() < 0.4) {
+      this.particles.push({
+        x: this.player.x + (Math.random() - 0.5) * 4,
+        y: baseY - 2,
+        vx: 0,
+        vy: 2,
+        life: 14,
+        color: '#FFFFFF',
+        isTrail: true
+      });
     }
   }
 
@@ -835,12 +913,12 @@ class GameEngine {
       this.ctx.drawImage(this.backgroundImage, 0, bgY2, this.width, bgHeight);
     }
 
+    this.renderParticles();
     this.renderPlayer();
     this.renderBullets();
     this.renderEnemies();
     this.renderBoss();
     this.renderPowerups();
-    this.renderParticles();
     this.renderFloatingTexts();
   }
 
@@ -1137,11 +1215,21 @@ class GameEngine {
       this.ctx.save();
       this.ctx.fillStyle = particle.color;
       this.ctx.shadowColor = particle.color;
-      this.ctx.shadowBlur = 8;
-      this.ctx.globalAlpha = particle.life / 30;
-      this.ctx.beginPath();
-      this.ctx.arc(particle.x, particle.y, 3, 0, Math.PI * 2);
-      this.ctx.fill();
+      
+      if (particle.isTrail) {
+        const fade = particle.life / 25;
+        this.ctx.shadowBlur = 6;
+        this.ctx.globalAlpha = Math.min(1, fade * 0.8);
+        this.ctx.beginPath();
+        this.ctx.arc(particle.x, particle.y, 2 * fade + 0.5, 0, Math.PI * 2);
+        this.ctx.fill();
+      } else {
+        this.ctx.shadowBlur = 8;
+        this.ctx.globalAlpha = particle.life / 30;
+        this.ctx.beginPath();
+        this.ctx.arc(particle.x, particle.y, 3, 0, Math.PI * 2);
+        this.ctx.fill();
+      }
       this.ctx.restore();
     });
   }
