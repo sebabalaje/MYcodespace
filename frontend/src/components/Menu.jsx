@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 
-const Menu = ({ type, onStart, onRestart, onMenu, stats, onSubmitScore, leaderboard, mode3D }) => {
+const Menu = ({ type, onStart, onRestart, onMenu, stats, onSubmitScore, leaderboard }) => {
   const [playerName, setPlayerName] = useState('');
   const [scoreSubmitted, setScoreSubmitted] = useState(false);
-  const navigate = useNavigate();
 
   const handleSubmitScore = () => {
     if (playerName.trim()) {
@@ -13,33 +11,19 @@ const Menu = ({ type, onStart, onRestart, onMenu, stats, onSubmitScore, leaderbo
     }
   };
 
-  const switchMode = () => {
-    navigate(mode3D ? '/' : '/3d');
-  };
-
   if (type === 'start') {
     return (
       <div className="menu-overlay" data-testid="start-menu">
         <div style={{ textAlign: 'center' }}>
-          <h1 className="menu-title" data-testid="game-title">
-            SPACE SHOOTER{mode3D ? ' 3D' : ''}
-          </h1>
+          <h1 className="menu-title" data-testid="game-title">SPACE SHOOTER</h1>
           
-          <div style={{ marginBottom: '32px', display: 'flex', gap: '16px', justifyContent: 'center', flexWrap: 'wrap' }}>
+          <div style={{ marginBottom: '48px' }}>
             <button 
               className="arcade-button" 
               onClick={onStart}
               data-testid="start-game-button"
             >
               START GAME
-            </button>
-            <button 
-              className="arcade-button"
-              onClick={switchMode}
-              data-testid="switch-mode-button"
-              style={{ borderColor: mode3D ? '#00F3FF' : '#FF00FF', color: mode3D ? '#00F3FF' : '#FF00FF' }}
-            >
-              {mode3D ? 'PLAY 2D' : 'PLAY 3D MODE'}
             </button>
           </div>
 

@@ -40,47 +40,6 @@ body {
   border: 2px solid #00F3FF;
 }
 
-.game-canvas-3d {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: #05050a;
-}
-
-.game-canvas-3d canvas {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-}
-
-.game-container [data-testid="game-container-3d"] .hud,
-.game-canvas-3d ~ .hud {
-  padding: 20px 20px 20px 160px;
-}
-
-.mode-toggle {
-  position: absolute;
-  top: 20px;
-  left: 20px;
-  z-index: 200;
-  background: #000;
-  border: 2px solid #FF00FF;
-  color: #FF00FF;
-  font-family: 'Press Start 2P', cursive;
-  font-size: 10px;
-  padding: 10px 14px;
-  letter-spacing: 2px;
-  cursor: pointer;
-  border-radius: 0;
-}
-
-.mode-toggle:hover {
-  background: #FF00FF;
-  color: #000;
-}
-
 .crt-overlay {
   pointer-events: none;
   position: absolute;
