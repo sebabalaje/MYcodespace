@@ -34,7 +34,6 @@ class AudioManager {
     }
     return this.muted;
   }
-
   setVolume(v) {
     this.volume = v;
     if (this.masterGain && !this.muted) {
@@ -151,6 +150,142 @@ class AudioManager {
 
   uiClick() {
     this.playTone(660, 0.05, 'square', 0.3, 200);
+  }
+
+  startMenuMusic() {
+    if (!this.initialized || this.muted || this.musicPlaying) return;
+    this.musicPlaying = true;
+    
+    const ctx = this.ctx;
+    
+    this.musicGain = ctx.createGain();
+    this.musicGain.gain.value = 0.15;
+    this.musicGain.connect(this.masterGain);
+    
+    this.droneOscA = ctx.createOscillator();
+    this.droneOscA.type = 'sawtooth';
+    this.droneOscA.frequency.value = 55;
+    
+    this.droneOscB = ctx.createOscillator();
+    this.droneOscB.type = 'sine';
+    this.droneOscB.frequency.value = 110;
+    
+    const droneFilter = ctx.createBiquadFilter();
+    droneFilter.type = 'lowpass';
+    droneFilter.frequency.value = 320;
+    droneFilter.Q.value = 8;
+    
+    const droneGain = ctx.createGain();
+    droneGain.gain.value = 0.35;
+    
+    this.droneOscA.connect(droneFilter);
+    this.droneOscB.connect(droneFilter);
+    droneFilter.connect(droneGain);
+    droneGain.connect(this.musicGain);
+    
+    this.droneOscA.start();
+    this.droneOscB.start();
+    this.droneFilter = droneFilter;
+    
+    const sweep = () => {
+      if (!this.musicPlaying) return;
+      const now = ctx.currentTime;
+      droneFilter.frequency.cancelScheduledValues(now);
+      droneFilter.frequency.setValueAtTime(droneFilter.frequency.value, now);
+      droneFilter.frequency.exponentialRampToValueAtTime(800, now + 4);
+      droneFilter.frequency.exponentialRampToValueAtTime(280, now + 8);
+    };
+    sweep();
+    this.droneSweepInterval = setInterval(sweep, 8000);
+    
+    const scale = [220, 261.63, 329.63, 392, 440, 523.25, 659.25, 783.99];
+    let step = 0;
+    const playArp = () => {
+      if (!this.musicPlaying) return;
+      const freq = scale[step % scale.length];
+      step++;
+      
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+      
+      const delay = ctx.createDelay(1);
+      delay.delayTime.value = 0.375;
+      const feedback = ctx.createGain();
+      feedback.gain.value = 0.4;
+      
+      osc.connect(gain);
+      gain.connect(this.musicGain);
+      gain.connect(delay);
+      delay.connect(feedback);
+      feedback.connect(delay);
+      delay.connect(this.musicGain);
+      
+      osc.start(now);
+      osc.stop(now + 1);
+    };
+    
+    playArp();
+    this.arpInterval = setInterval(playArp, 375);
+    
+    const playPad = () => {
+      if (!this.musicPlaying) return;
+      const padNotes = [
+        [220, 277.18, 329.63],
+        [196, 246.94, 293.66],
+        [174.61, 220, 261.63],
+        [196, 246.94, 329.63]
+      ];
+      const chord = padNotes[Math.floor(Math.random() * padNotes.length)];
+      const now = ctx.currentTime;
+      
+      chord.forEach(freq => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(0.08, now + 1.5);
+        gain.gain.linearRampToValueAtTime(0, now + 4);
+        osc.connect(gain);
+        gain.connect(this.musicGain);
+        osc.start(now);
+        osc.stop(now + 4.5);
+      });
+    };
+    
+    playPad();
+    this.padInterval = setInterval(playPad, 4000);
+  }
+
+  stopMenuMusic() {
+    if (!this.musicPlaying) return;
+    this.musicPlaying = false;
+    
+    if (this.arpInterval) clearInterval(this.arpInterval);
+    if (this.padInterval) clearInterval(this.padInterval);
+    if (this.droneSweepInterval) clearInterval(this.droneSweepInterval);
+    
+    if (this.musicGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      this.musicGain.gain.cancelScheduledValues(now);
+      this.musicGain.gain.setValueAtTime(this.musicGain.gain.value, now);
+      this.musicGain.gain.linearRampToValueAtTime(0, now + 0.5);
+    }
+    
+    try {
+      if (this.droneOscA) this.droneOscA.stop(this.ctx.currentTime + 0.5);
+      if (this.droneOscB) this.droneOscB.stop(this.ctx.currentTime + 0.5);
+    } catch (e) { /* already stopped */ }
+    
+    this.droneOscA = null;
+    this.droneOscB = null;
   }
 }
 

@@ -93,6 +93,11 @@ const Game = () => {
     audioManager.init();
     const isMuted = audioManager.toggleMute();
     setMuted(isMuted);
+    if (isMuted) {
+      audioManager.stopMenuMusic();
+    } else if (gameState !== 'playing') {
+      audioManager.startMenuMusic();
+    }
   };
 
   const restartGame = () => {
@@ -123,10 +128,48 @@ const Game = () => {
   };
 
   useEffect(() => {
+    const handleVisibility = () => {
+      if (document.hidden && gameEngineRef.current && gameState === 'playing') {
+        gameEngineRef.current.forcePause();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [gameState]);
+
+  useEffect(() => {
+    const handleFirstInteraction = () => {
+      audioManager.init();
+      audioManager.resume();
+      if (gameState !== 'playing' && !muted) {
+        audioManager.startMenuMusic();
+      }
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+    };
+    window.addEventListener('pointerdown', handleFirstInteraction);
+    window.addEventListener('keydown', handleFirstInteraction);
+    return () => {
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (gameState === 'playing') {
+      audioManager.stopMenuMusic();
+    } else if (audioManager.initialized && !muted) {
+      audioManager.startMenuMusic();
+    }
+  }, [gameState, muted]);
+
+  useEffect(() => {
     return () => {
       if (gameEngineRef.current) {
         gameEngineRef.current.cleanup();
       }
+      audioManager.stopMenuMusic();
     };
   }, []);
 

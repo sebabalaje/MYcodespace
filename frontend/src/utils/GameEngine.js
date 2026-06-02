@@ -37,6 +37,7 @@ class GameEngine {
 
     this.combo = 0;
     this.comboMultiplier = 1;
+    this.maxCombo = 0;
     this.lastKillTime = 0;
     this.comboWindow = 2000;
     this.floatingTexts = [];
@@ -185,6 +186,11 @@ class GameEngine {
     }
   }
 
+  forcePause() {
+    if (!this.running || this.paused) return;
+    this.togglePause();
+  }
+
   gameLoop() {
     if (!this.running) return;
 
@@ -298,6 +304,10 @@ class GameEngine {
       this.combo = 1;
     }
     this.lastKillTime = now;
+    
+    if (this.combo > this.maxCombo) {
+      this.maxCombo = this.combo;
+    }
     
     const prevMultiplier = this.comboMultiplier;
     if (this.combo >= 20) this.comboMultiplier = 5;
@@ -1294,7 +1304,9 @@ class GameEngine {
         health: 0,
         survivalTime: this.survivalTime,
         enemiesKilled: this.enemiesKilled,
-        activePowerups: []
+        activePowerups: [],
+        maxCombo: this.maxCombo,
+        wave: this.wave
       });
     }
   }

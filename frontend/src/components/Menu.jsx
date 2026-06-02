@@ -105,6 +105,22 @@ const Menu = ({ type, onStart, onRestart, onMenu, stats, onSubmitScore, leaderbo
               <p data-testid="final-score">SCORE: <span style={{ color: '#00F3FF', fontWeight: 'bold' }}>{stats.score}</span></p>
               <p data-testid="enemies-killed">ENEMIES KILLED: <span style={{ color: '#00F3FF', fontWeight: 'bold' }}>{stats.enemiesKilled}</span></p>
               <p data-testid="survival-time">SURVIVAL TIME: <span style={{ color: '#00F3FF', fontWeight: 'bold' }}>{stats.survivalTime.toFixed(1)}s</span></p>
+              <p data-testid="max-combo">
+                MAX COMBO: <span style={{ 
+                  color: (stats.maxCombo || 0) >= 20 ? '#FF00FF' : 
+                          (stats.maxCombo || 0) >= 10 ? '#FFEA00' : 
+                          (stats.maxCombo || 0) >= 5 ? '#39FF14' : '#00F3FF',
+                  fontWeight: 'bold',
+                  textShadow: (stats.maxCombo || 0) >= 5 ? `0 0 10px currentColor` : 'none'
+                }}>
+                  {stats.maxCombo || 0}{(stats.maxCombo || 0) >= 5 ? ` (x${(stats.maxCombo || 0) >= 20 ? 5 : (stats.maxCombo || 0) >= 10 ? 3 : 2})` : ''}
+                </span>
+              </p>
+              {stats.wave && (
+                <p data-testid="wave-reached">
+                  WAVE REACHED: <span style={{ color: '#FFEA00', fontWeight: 'bold' }}>{stats.wave}</span>
+                </p>
+              )}
             </div>
           </div>
 
