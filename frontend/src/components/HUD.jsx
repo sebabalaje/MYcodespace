@@ -19,7 +19,7 @@ const getComboColor = (mult) => {
   return '#FFFFFF';
 };
 
-const HUD = ({ score, health, activePowerups, combo, comboMultiplier, comboTimeLeft }) => {
+const HUD = ({ score, health, activePowerups, combo, comboMultiplier, comboTimeLeft, wave }) => {
   const showCombo = combo > 1;
   const comboColor = getComboColor(comboMultiplier);
   const comboPercent = Math.max(0, Math.min(100, (comboTimeLeft / 2) * 100));
@@ -28,7 +28,7 @@ const HUD = ({ score, health, activePowerups, combo, comboMultiplier, comboTimeL
     <div className="hud" data-testid="game-hud">
       <div className="hud-top">
         <div className="hud-score" data-testid="hud-score">
-          <div className="hud-label">SCORE</div>
+          <div className="hud-label">SCORE · WAVE {wave || 1}</div>
           <div className="hud-value">{score}</div>
         </div>
 

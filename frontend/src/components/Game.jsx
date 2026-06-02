@@ -22,7 +22,8 @@ const Game = () => {
     activePowerups: [],
     combo: 0,
     comboMultiplier: 1,
-    comboTimeLeft: 0
+    comboTimeLeft: 0,
+    wave: 1
   });
   const [leaderboard, setLeaderboard] = useState([]);
 
@@ -107,7 +108,8 @@ const Game = () => {
       activePowerups: [],
       combo: 0,
       comboMultiplier: 1,
-      comboTimeLeft: 0
+      comboTimeLeft: 0,
+      wave: 1
     });
     startGame();
   };
@@ -193,6 +195,7 @@ const Game = () => {
           combo={gameStats.combo}
           comboMultiplier={gameStats.comboMultiplier}
           comboTimeLeft={gameStats.comboTimeLeft}
+          wave={gameStats.wave}
         />
       )}
 

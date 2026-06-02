@@ -41,6 +41,9 @@ class GameEngine {
     this.comboWindow = 2000;
     this.floatingTexts = [];
 
+    this.wave = 1;
+    this.postBossRecoveryUntil = 0;
+
     this.keys = {};
     this.mouse = { x: this.width / 2, y: this.height - 100, clicking: false };
 
@@ -255,12 +258,23 @@ class GameEngine {
     const currentMilestone = Math.floor(this.score / 100);
     if (currentMilestone > this.lastMilestone) {
       this.lastMilestone = currentMilestone;
+      this.wave = currentMilestone + 1;
       this.activateMegaWeapon();
+      
+      this.floatingTexts.push({
+        text: `WAVE ${this.wave}`,
+        x: this.width / 2,
+        y: this.height / 2 - 40,
+        vy: -0.4,
+        life: 100,
+        color: '#FFEA00',
+        big: true
+      });
     }
   }
 
   activateMegaWeapon() {
-    const duration = 5000;
+    const duration = 2000;
     const existing = this.activePowerups.find(p => p.type === 'mega');
     if (existing) {
       existing.endTime = Date.now() + duration;
@@ -531,10 +545,21 @@ class GameEngine {
   }
 
   updateEnemies(now, dt = 1) {
+    if (now < this.postBossRecoveryUntil) {
+      this.enemies = this.enemies.filter(enemy => {
+        enemy.y += enemy.speed * dt;
+        if (enemy.pattern === 1) enemy.x += Math.sin(enemy.y * 0.05) * 2 * dt;
+        else if (enemy.pattern === 2) enemy.x += Math.cos(enemy.y * 0.03) * 3 * dt;
+        enemy.x = Math.max(20, Math.min(this.width - 20, enemy.x));
+        return enemy.y < this.height + enemy.height && enemy.health > 0;
+      });
+      return;
+    }
+
     const difficulty = this.getDifficulty();
-    const spawnRate = Math.max(1100 - difficulty * 90, 180);
-    const multiSpawn = difficulty > 4 ? 2 : 1;
-    const tripleSpawn = difficulty > 8 ? 1 : 0;
+    const spawnRate = Math.max(1700 - difficulty * 90, 240);
+    const multiSpawn = difficulty > 6 ? 2 : 1;
+    const tripleSpawn = difficulty > 10 ? 1 : 0;
 
     if (now - this.lastEnemySpawn > spawnRate) {
       const spawnCount = multiSpawn + tripleSpawn;
@@ -623,7 +648,7 @@ class GameEngine {
     this.enemies = [];
     this.audio.bossSpawn();
     
-    const bossHealth = 10 + (this.bossLevel - 1) * 5;
+    const bossHealth = 15 + this.wave * 8;
     
     this.boss = {
       x: this.width / 2,
@@ -738,6 +763,18 @@ class GameEngine {
     this.bossActive = false;
     this.bossLevel++;
     this.nextBossScore += 500;
+    this.postBossRecoveryUntil = Date.now() + 4000;
+    this.lastEnemySpawn = Date.now() + 2000;
+    
+    this.floatingTexts.push({
+      text: 'BOSS DOWN!',
+      x: this.width / 2,
+      y: this.height / 2,
+      vy: -0.4,
+      life: 100,
+      color: '#39FF14',
+      big: true
+    });
   }
 
 
@@ -791,8 +828,7 @@ class GameEngine {
           enemy.health--;
           if (enemy.health <= 0) {
             this.enemies.splice(enemyIndex, 1);
-            const basePoints = enemy.type === 'tank' ? 30 : (enemy.type === 'scout' ? 15 : 10);
-            this.registerKill(basePoints, enemy.x, enemy.y);
+            this.registerKill(5, enemy.x, enemy.y);
             this.createExplosion(enemy.x, enemy.y, enemy.color);
             this.audio.enemyExplode();
           } else {
@@ -1154,7 +1190,7 @@ class GameEngine {
     this.ctx.textAlign = 'center';
     this.ctx.shadowColor = '#FF003C';
     this.ctx.shadowBlur = 10;
-    this.ctx.fillText(`BOSS LV.${this.bossLevel}`, this.width / 2, barY + barHeight + 18);
+    this.ctx.fillText(`BOSS LV.${this.bossLevel}  ${this.boss.health}/${this.boss.maxHealth}`, this.width / 2, barY + barHeight + 18);
     this.ctx.shadowBlur = 0;
     this.ctx.textAlign = 'start';
   }
@@ -1244,7 +1280,8 @@ class GameEngine {
       activePowerups: this.activePowerups,
       combo: this.combo,
       comboMultiplier: this.comboMultiplier,
-      comboTimeLeft: comboTimeLeft
+      comboTimeLeft: comboTimeLeft,
+      wave: this.wave
     });
   }
 
