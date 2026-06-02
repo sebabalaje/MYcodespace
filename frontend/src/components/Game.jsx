@@ -14,6 +14,9 @@ const Game = () => {
   const [gameState, setGameState] = useState('menu');
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [volumePanelOpen, setVolumePanelOpen] = useState(false);
+  const [sfxVol, setSfxVol] = useState(0.6);
+  const [musicVol, setMusicVol] = useState(0.4);
   const [gameStats, setGameStats] = useState({
     score: 0,
     health: 3,
@@ -48,7 +51,9 @@ const Game = () => {
         player_name: playerName,
         score: gameStats.score,
         survival_time: gameStats.survivalTime,
-        enemies_killed: gameStats.enemiesKilled
+        enemies_killed: gameStats.enemiesKilled,
+        wave_reached: gameStats.wave || 1,
+        max_combo: gameStats.maxCombo || 0
       });
       await fetchLeaderboard();
     } catch (error) {
@@ -98,6 +103,18 @@ const Game = () => {
     } else if (gameState !== 'playing') {
       audioManager.startMenuMusic();
     }
+  };
+
+  const handleSfxVolume = (v) => {
+    setSfxVol(v);
+    audioManager.init();
+    audioManager.setSfxVolume(v);
+  };
+
+  const handleMusicVolume = (v) => {
+    setMusicVol(v);
+    audioManager.init();
+    audioManager.setMusicVolume(v);
   };
 
   const restartGame = () => {
@@ -193,6 +210,47 @@ const Game = () => {
       >
         {muted ? 'SOUND: OFF' : 'SOUND: ON'}
       </button>
+
+      <button
+        className="volume-toggle"
+        onClick={() => setVolumePanelOpen(v => !v)}
+        data-testid="volume-toggle-button"
+      >
+        VOL
+      </button>
+
+      {volumePanelOpen && (
+        <div className="volume-panel" data-testid="volume-panel">
+          <div className="volume-row">
+            <label htmlFor="music-vol">MUSIC</label>
+            <input 
+              id="music-vol"
+              type="range" 
+              min="0" 
+              max="1" 
+              step="0.01" 
+              value={musicVol} 
+              onChange={(e) => handleMusicVolume(parseFloat(e.target.value))}
+              data-testid="music-volume-slider"
+            />
+            <span className="vol-value">{Math.round(musicVol * 100)}</span>
+          </div>
+          <div className="volume-row">
+            <label htmlFor="sfx-vol">SFX</label>
+            <input 
+              id="sfx-vol"
+              type="range" 
+              min="0" 
+              max="1" 
+              step="0.01" 
+              value={sfxVol} 
+              onChange={(e) => handleSfxVolume(parseFloat(e.target.value))}
+              data-testid="sfx-volume-slider"
+            />
+            <span className="vol-value">{Math.round(sfxVol * 100)}</span>
+          </div>
+        </div>
+      )}
 
       {gameState === 'playing' && (
         <button

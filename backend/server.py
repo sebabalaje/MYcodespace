@@ -40,6 +40,8 @@ class ScoreEntry(BaseModel):
     score: int
     survival_time: float
     enemies_killed: int
+    wave_reached: int = 1
+    max_combo: int = 0
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class ScoreCreate(BaseModel):
@@ -47,6 +49,8 @@ class ScoreCreate(BaseModel):
     score: int
     survival_time: float
     enemies_killed: int
+    wave_reached: int = 1
+    max_combo: int = 0
 
 
 @api_router.get("/")

@@ -2,8 +2,11 @@ class AudioManager {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
+    this.sfxGain = null;
     this.muted = false;
-    this.volume = 0.3;
+    this.masterVolume = 0.5;
+    this.sfxVolume = 0.6;
+    this.musicVolume = 0.4;
     this.initialized = false;
   }
 
@@ -13,8 +16,13 @@ class AudioManager {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.volume;
+      this.masterGain.gain.value = this.muted ? 0 : this.masterVolume;
       this.masterGain.connect(this.ctx.destination);
+      
+      this.sfxGain = this.ctx.createGain();
+      this.sfxGain.gain.value = this.sfxVolume;
+      this.sfxGain.connect(this.masterGain);
+      
       this.initialized = true;
     } catch (e) {
       console.warn('Web Audio API not supported');
@@ -30,16 +38,23 @@ class AudioManager {
   toggleMute() {
     this.muted = !this.muted;
     if (this.masterGain) {
-      this.masterGain.gain.value = this.muted ? 0 : this.volume;
+      this.masterGain.gain.value = this.muted ? 0 : this.masterVolume;
     }
     return this.muted;
   }
-  setVolume(v) {
-    this.volume = v;
-    if (this.masterGain && !this.muted) {
-      this.masterGain.gain.value = v;
-    }
+
+  setSfxVolume(v) {
+    this.sfxVolume = v;
+    if (this.sfxGain) this.sfxGain.gain.value = v;
   }
+
+  setMusicVolume(v) {
+    this.musicVolume = v;
+    if (this.musicGain) this.musicGain.gain.value = v;
+  }
+
+  getSfxVolume() { return this.sfxVolume; }
+  getMusicVolume() { return this.musicVolume; }
 
   playTone(freq, duration, type = 'square', volume = 1, sweep = 0) {
     if (!this.initialized || this.muted) return;
@@ -62,7 +77,7 @@ class AudioManager {
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     
     osc.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.sfxGain);
     
     osc.start(now);
     osc.stop(now + duration);
@@ -94,7 +109,7 @@ class AudioManager {
     
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.sfxGain);
     
     source.start(now);
     source.stop(now + duration);
@@ -159,7 +174,7 @@ class AudioManager {
     const ctx = this.ctx;
     
     this.musicGain = ctx.createGain();
-    this.musicGain.gain.value = 0.15;
+    this.musicGain.gain.value = this.musicVolume;
     this.musicGain.connect(this.masterGain);
     
     this.droneOscA = ctx.createOscillator();
